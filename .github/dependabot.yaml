@@ -1,0 +1,17 @@
+---
+version: 2
+updates:
+  # Golang
+  - package-ecosystem: "gomod"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    # stop dependabot automatically rebases open pull requests when it
+    # detects any changes
+    rebase-strategy: "disabled"
+
+  # Maintain dependencies for GitHub Actions
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"

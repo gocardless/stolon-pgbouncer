@@ -13,13 +13,6 @@ This provides a common set of installed utilities that are shared between every
 image, including our release images. You can expect any critical
 stolon-pgbouncer dependencies (such as PgBouncer) to be installed in this image.
 
-## circleci
-
-We run unit, integration and acceptance tests in CircleCI. These test steps
-often require more dependencies than are normal to put in a base image. Ideally
-CircleCI should do no dependency installation, and all steps that execute in
-containers should be run with this base image.
-
 ## stolon-development
 
 Our docker-compose setup relies on this image to boot the different machine

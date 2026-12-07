@@ -1,9 +1,23 @@
-name: CI
+name: ci
+
+env:
+  GO_VERSION: '1.27'
 
 on:
-  push:
-    branches: [master]
   pull_request:
+    types: [opened, reopened, synchronize]
+
+  push:
+    branches:
+      - master
+
+  workflow_dispatch:
+
+concurrency:
+  # Running pipeline per workflow per PR
+  group: ${{ github.head_ref || github.run_id }}-${{ github.workflow }}
+  # Running a new pipeline will cancel any running pipelines that belong to the above group
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -29,10 +43,11 @@ jobs:
       PGHOST: 127.0.0.1
       PGUSER: postgres
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
-          go-version-file: go.mod
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
       - name: Install PgBouncer
         run: |
           sudo apt-get update -y
@@ -54,12 +69,13 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
-          go-version-file: go.mod
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
       - run: make linux
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: binaries
           path: |
@@ -70,8 +86,8 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: binaries
           path: bin
@@ -90,37 +106,55 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      packages: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-      - name: Tag current version
-        id: tag
+
+      - name: Check VERSION against existing tags
+        id: version
         run: |
-          CURRENT_VERSION="v$(cat VERSION)"
-          if [[ "$(git tag -l "${CURRENT_VERSION}")" == "${CURRENT_VERSION}" ]]; then
-            echo "Version ${CURRENT_VERSION} is already released"
-            echo "release=false" >> "$GITHUB_OUTPUT"
-            exit 0
+          tag="v$(cat VERSION)"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if git tag -l "$tag" | grep -qx "$tag"; then
+            echo "$tag already exists, nothing to release"
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
-          git tag "${CURRENT_VERSION}"
-          git push origin "${CURRENT_VERSION}"
-          echo "release=true" >> "$GITHUB_OUTPUT"
-      - name: Log in to Docker Hub
-        if: steps.tag.outputs.release == 'true'
-        uses: docker/login-action@v3
+
+      - name: Tag release
+        if: steps.version.outputs.exists != 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "${{ steps.version.outputs.tag }}" -m "${{ steps.version.outputs.tag }}"
+          git push origin "${{ steps.version.outputs.tag }}"
+
+      - uses: actions/setup-go@v7
+        if: steps.version.outputs.exists != 'true'
         with:
-          username: ${{ secrets.DOCKER_USER }}
-          password: ${{ secrets.DOCKER_PASS }}
-      # goreleaser.yml still uses the v0.101 schema, so pin the version CI used before.
-      - name: Release
-        if: steps.tag.outputs.release == 'true'
-        uses: goreleaser/goreleaser-action@v6
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+
+      # dockers_v2 needs buildx - see
+      # https://goreleaser.com/customization/package/dockers_v2/
+      - uses: docker/setup-buildx-action@v4
+        if: steps.version.outputs.exists != 'true'
+
+      - name: Log in to GHCR
+        if: steps.version.outputs.exists != 'true'
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Run GoReleaser
+        if: steps.version.outputs.exists != 'true'
+        uses: goreleaser/goreleaser-action@v7
         with:
-          version: v0.101.0
-          args: --rm-dist
+          distribution: goreleaser
+          version: "~> v2"
+          args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The workflow token can't write to the Homebrew tap repository
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}

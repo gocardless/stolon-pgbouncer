@@ -3,9 +3,12 @@ PROJECT=github.com/gocardless/stolon-pgbouncer
 VERSION=$(shell git rev-parse --short HEAD)-dev
 BUILD_COMMAND=go build -ldflags "-X main.Version=$(VERSION)"
 
-BASE_TAG=2022042601
-CIRCLECI_TAG=20220042601
-STOLON_DEVELOPMENT_TAG=2022042601
+BASE_TAG=2026120701
+STOLON_DEVELOPMENT_TAG=2026120701
+
+# Images are published to GitHub Container Registry
+BASE_IMAGE=ghcr.io/gocardless/stolon-pgbouncer-base
+STOLON_DEVELOPMENT_IMAGE=ghcr.io/gocardless/stolon-development
 
 .PHONY: all darwin linux test clean test-acceptance docker-compose
 
@@ -37,19 +40,13 @@ docker-compose: clean bin/stolon-pgbouncer.linux_amd64
 	docker-compose start
 
 docker-base: docker/base/Dockerfile
-	docker build -t gocardless/stolon-pgbouncer-base:$(BASE_TAG) docker/base
-
-docker-circleci: docker/circleci/Dockerfile
-	docker build -t gocardless/stolon-pgbouncer-circleci:$(CIRCLECI_TAG) docker/circleci
+	docker build -t $(BASE_IMAGE):$(BASE_TAG) docker/base
 
 docker-stolon-development: docker/stolon-development/Dockerfile
-	docker build -t gocardless/stolon-development:$(STOLON_DEVELOPMENT_TAG) docker/stolon-development
+	docker build -t $(STOLON_DEVELOPMENT_IMAGE):$(STOLON_DEVELOPMENT_TAG) docker/stolon-development
 
 publish-base: docker-base
-	docker push gocardless/stolon-pgbouncer-base:$(BASE_TAG)
-
-publish-circleci: docker-circleci
-	docker push gocardless/stolon-pgbouncer-circleci:$(CIRCLECI_TAG)
+	docker push $(BASE_IMAGE):$(BASE_TAG)
 
 publish-stolon-development: docker-stolon-development
-	docker push gocardless/stolon-development:$(STOLON_DEVELOPMENT_TAG)
+	docker push $(STOLON_DEVELOPMENT_IMAGE):$(STOLON_DEVELOPMENT_TAG)

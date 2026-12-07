@@ -21,7 +21,7 @@ services:
           - etcd-store
 
   sentinel:
-    image: &stolonDevelopmentImage gocardless/stolon-development:2022042601
+    image: &stolonDevelopmentImage ghcr.io/gocardless/stolon-development:2026120701
     restart: on-failure
     depends_on:
       - etcd-store
