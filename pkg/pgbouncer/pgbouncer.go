@@ -149,8 +149,27 @@ func (b *PgBouncer) ShowDatabases(ctx context.Context) ([]Database, error) {
 // These error codes are returned whenever PgBouncer is asked to PAUSE/RESUME, but is
 // already in the given state.
 const PoolerError = "08P01"
+
+// PgBouncer reworded these messages in newer releases, so we match both forms.
 const AlreadyPausedError = "already suspended/paused"
 const AlreadyResumedError = "pooler is not paused/suspended"
+
+var alreadyPausedErrors = []string{AlreadyPausedError, "already paused"}
+var alreadyResumedErrors = []string{AlreadyResumedError, "pooler is not paused"}
+
+func isPoolerError(err pgx.PgError, messages []string) bool {
+	if string(err.Code) != PoolerError {
+		return false
+	}
+
+	for _, message := range messages {
+		if err.Message == message {
+			return true
+		}
+	}
+
+	return false
+}
 
 // Pause causes PgBouncer to buffer incoming queries while waiting for those currently
 // processing to finish executing. The supplied timeout is applied to the Postgres
@@ -158,7 +177,7 @@ const AlreadyResumedError = "pooler is not paused/suspended"
 func (b *PgBouncer) Pause(ctx context.Context) error {
 	if err := b.Executor.Execute(ctx, `PAUSE;`); err != nil {
 		if err, ok := err.(pgx.PgError); ok {
-			if string(err.Code) == PoolerError && err.Message == AlreadyPausedError {
+			if isPoolerError(err, alreadyPausedErrors) {
 				return nil
 			}
 		}
@@ -173,7 +192,7 @@ func (b *PgBouncer) Pause(ctx context.Context) error {
 func (b *PgBouncer) Resume(ctx context.Context) error {
 	if err := b.Executor.Execute(ctx, `RESUME;`); err != nil {
 		if err, ok := err.(pgx.PgError); ok {
-			if string(err.Code) == PoolerError && err.Message == AlreadyResumedError {
+			if isPoolerError(err, alreadyResumedErrors) {
 				return nil
 			}
 		}

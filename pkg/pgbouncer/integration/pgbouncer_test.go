@@ -110,7 +110,7 @@ var _ = Describe("PgBouncer", func() {
 
 				if err, ok := err.(pgx.PgError); ok {
 					Expect(err.Code).To(Equal(pgbouncer.PoolerError))
-					Expect(err.Message).To(ContainSubstring("database does not allow connections"))
+					Expect(err.Message).To(MatchRegexp(`database (does not allow connections|".*" is disabled)`))
 				}
 
 				// Our original connection should still be functional, as disable affects only new
@@ -189,7 +189,7 @@ var _ = Describe("PgBouncer", func() {
 				Expect(bouncer.Pause(ctx)).To(Succeed())
 
 				Eventually(readlogs).Should(ContainSubstring("LOG PAUSE command issued"))
-				Eventually(readlogs).Should(ContainSubstring("ERROR already suspended/paused"))
+				Eventually(readlogs).Should(MatchRegexp("ERROR already (suspended/)?paused"))
 			})
 		})
 	})
@@ -207,7 +207,7 @@ var _ = Describe("PgBouncer", func() {
 		Context("When not paused", func() {
 			It("Succeeds", func() {
 				Expect(bouncer.Resume(ctx)).To(Succeed())
-				Eventually(readlogs).Should(ContainSubstring("ERROR pooler is not paused/suspended"))
+				Eventually(readlogs).Should(MatchRegexp("ERROR pooler is not paused"))
 			})
 		})
 	})

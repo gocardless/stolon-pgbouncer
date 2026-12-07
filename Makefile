@@ -22,9 +22,9 @@ bin/%:
 generate:
 	go generate ./...
 
-# go get -u github.com/onsi/ginkgo/ginkgo
+
 test:
-	ginkgo -v -r
+	go test -race -count=1 ./...
 
 test-acceptance: docker-compose
 	go run cmd/stolon-pgbouncer-acceptance/main.go

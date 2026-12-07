@@ -1,4 +1,4 @@
-# stolon-pgbouncer [![CircleCI](https://circleci.com/gh/gocardless/stolon-pgbouncer/tree/master.svg?style=svg)](https://circleci.com/gh/gocardless/stolon-pgbouncer/tree/master)
+# stolon-pgbouncer [![CI](https://github.com/gocardless/stolon-pgbouncer/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/gocardless/stolon-pgbouncer/actions/workflows/ci.yml)
 
 stolon-pgbouncer extends a [stolon](https://github.com/sorintlab/stolon)
 PostgreSQL setup with PgBouncer connection pooling and zero-downtime planned
@@ -252,10 +252,26 @@ three categories:
   `cmd/stolon-pgbouncer-acceptance/main.go`. This environment assumes you have
   booted the docker-compose playground
 
-For those developing stolon-pgbouncer, we advise configuring your dev machine to
-be suitable for the integration environment and testing via `ginkgo -r`. All
-tests are run in CI as a final check before merge: refer to the
-[`circle.yml`](circle.yml) file as a complete reference for a test environment.
+To run the unit and integration tests locally you need Postgres, PgBouncer and
+etcd. On macOS:
+
+```
+$ brew install postgresql@14 pgbouncer etcd
+
+# Start a throwaway Postgres that trusts local connections as `postgres`
+$ initdb -D /tmp/stolon-pgbouncer-pg -U postgres --auth=trust
+$ pg_ctl -D /tmp/stolon-pgbouncer-pg -o "-p 5432" -l /tmp/stolon-pgbouncer-pg.log -w start
+
+$ PGHOST=127.0.0.1 make test
+```
+
+The tests read `PGHOST`, `PGUSER` (default `postgres`), `PGPORT` (default 5432),
+`PGDATABASE` and `PGPASSWORD`. `pgbouncer` and `etcd` must be on your `PATH`, and
+PgBouncer refuses to run as root.
+
+Tests run in CI as a final check before merge, using GitHub Actions: see
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) for a complete reference
+environment.
 
 ### Images
 
