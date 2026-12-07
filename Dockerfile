@@ -2,7 +2,7 @@
 # build
 ################################################################################
 
-FROM golang:1.17.8 AS build
+FROM golang:1.27 AS build
 COPY . /go/src/github.com/gocardless/stolon-pgbouncer
 WORKDIR /go/src/github.com/gocardless/stolon-pgbouncer
 

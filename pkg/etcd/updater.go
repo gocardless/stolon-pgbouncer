@@ -3,7 +3,7 @@ package etcd
 import (
 	"context"
 
-	"github.com/coreos/etcd/clientv3"
+	clientv3 "go.etcd.io/etcd/client/v3"
 )
 
 // CompareAndUpdate conditionally sets an etcd key value pair if the value differs from

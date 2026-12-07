@@ -3,8 +3,8 @@ package streams
 import (
 	"bytes"
 
-	"github.com/coreos/etcd/mvcc/mvccpb"
 	kitlog "github.com/go-kit/kit/log"
+	"go.etcd.io/etcd/api/v3/mvccpb"
 )
 
 type Filter func(kitlog.Logger, <-chan *mvccpb.KeyValue) <-chan *mvccpb.KeyValue

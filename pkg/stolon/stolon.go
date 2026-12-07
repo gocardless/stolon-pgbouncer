@@ -7,8 +7,8 @@ import (
 	"os/exec"
 	"reflect"
 
-	"github.com/coreos/etcd/clientv3"
 	"github.com/pkg/errors"
+	clientv3 "go.etcd.io/etcd/client/v3"
 )
 
 // GetClusterdata fetches and parses from etcd using the given key
@@ -100,9 +100,10 @@ func (c Clusterdata) Master() DB {
 
 // CheckHealthy returns an error if the stolon cluster isn't healthy. Healthy is
 // defined as:
-//   The master keeper is healthy, and
-//   The minimum number of synchronous standby keepers are healthy, and
-//   The number of healthy standbys (sync and async) - minimum number of synchronous standbys < the failure tolerance
+//
+//	The master keeper is healthy, and
+//	The minimum number of synchronous standby keepers are healthy, and
+//	The number of healthy standbys (sync and async) - minimum number of synchronous standbys < the failure tolerance
 func (c Clusterdata) CheckHealthy(tolerateFailures int) error {
 	if reflect.DeepEqual(c.Master(), &DB{}) {
 		return errors.New("no master")

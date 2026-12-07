@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/coreos/etcd/clientv3"
 	kitlog "github.com/go-kit/kit/log"
 	"github.com/gocardless/stolon-pgbouncer/pkg/pgbouncer"
 	"github.com/gocardless/stolon-pgbouncer/pkg/stolon"
 	"github.com/jackc/pgx"
+	clientv3 "go.etcd.io/etcd/client/v3"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"

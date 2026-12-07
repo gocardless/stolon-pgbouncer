@@ -3,9 +3,9 @@ package streams_test
 import (
 	"sync"
 
-	"github.com/coreos/etcd/mvcc/mvccpb"
 	kitlog "github.com/go-kit/kit/log"
 	"github.com/gocardless/stolon-pgbouncer/pkg/streams"
+	"go.etcd.io/etcd/api/v3/mvccpb"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
