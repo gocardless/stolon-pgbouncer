@@ -1,28 +1,31 @@
+# check=skip=SecretsUsedInArgOrEnv
+# STBOUNCER_FAILOVER_TOKEN below is a fixed, public value for the local
+# playground only (the acceptance tests use the same one), not a real secret.
+
 # Temporarily use the GoCardless stolon fork to install the keeper. This enables
 # us to verify the metrics we're adding to the binaries.
 FROM golang:1.17.8 AS stolon-fork
 RUN set -x \
       && git clone https://github.com/gocardless/stolon.git \
       && cd stolon \
-      && git checkout dba0fe05a317ca9d485b8d15f27ecae1bb39b180 \
+      && git checkout 221d75ff1185ec7305b96306c5a09fef281eb132 \
       && make all
 
-# GoCardless runs this fork for PgBouncer metrics. We'll likely change this in
-# future but include it for now so the dashboards in this repo can match what we
-# have deployed internally.
-# TODO: update our fork
+# GoCardless runs the upstream pgbouncer_exporter for PgBouncer metrics. We use
+# the same version here so the dashboards in this repo match what we have
+# deployed internally.
 FROM golang:1.17.8 AS pgbouncer-exporter
 RUN set -x \
       && git clone https://github.com/prometheus-community/pgbouncer_exporter.git \
       && cd pgbouncer_exporter \
-      && git checkout 6f7e6de674d3b7d412a5960b7d2e849e40c1d76b \
+      && git checkout v0.4.1 \
       && make build
 
 # In addition to our base install of pgbouncer and postgresql-client, configure
 # all the dependencies we'll need across our docker-compose setup along with
 # convenience env vars to make stolon tooling function correctly.
 FROM ghcr.io/gocardless/stolon-pgbouncer-base:2026120701
-ENV DEBIAN_FRONTEND noninteractive
+ENV DEBIAN_FRONTEND=noninteractive
 
 RUN set -x \
       && apt-get update -y \
