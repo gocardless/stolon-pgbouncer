@@ -1,4 +1,2 @@
-/Dockerfile
-/bin/
-/dist/
-/tmp/
+.git
+dist

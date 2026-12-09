@@ -27,6 +27,9 @@ builds:
 dockers_v2:
   - id: stolon-pgbouncer
     dockerfile: .goreleaser/Dockerfile
+    # Shared with our other Dockerfiles, and copied into the image build
+    extra_files:
+      - docker/install-postgres-deps.sh
     images:
       - ghcr.io/gocardless/stolon-pgbouncer
     tags:

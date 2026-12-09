@@ -21,11 +21,18 @@ RUN set -x \
       && git checkout v0.4.1 \
       && make build
 
+FROM ubuntu:resolute-20261123 AS base
+ENV DEBIAN_FRONTEND=noninteractive
+
+# PgBouncer and the Postgres 14 client, installed by a script shared between
+# our Dockerfiles. See docker/install-postgres-deps.sh.
+COPY docker/install-postgres-deps.sh /tmp/install-postgres-deps.sh
+RUN /tmp/install-postgres-deps.sh && rm /tmp/install-postgres-deps.sh
+
 # In addition to our base install of pgbouncer and postgresql-client, configure
 # all the dependencies we'll need across our docker-compose setup along with
 # convenience env vars to make stolon tooling function correctly.
-FROM ghcr.io/gocardless/stolon-pgbouncer-base:2026120701
-ENV DEBIAN_FRONTEND=noninteractive
+FROM base
 
 RUN set -x \
       && apt-get update -y \

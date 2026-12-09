@@ -25,7 +25,6 @@ bin/%:
 generate:
 	go generate ./...
 
-
 test:
 	go test -race -count=1 ./...
 
@@ -39,14 +38,8 @@ docker-compose: clean bin/stolon-pgbouncer.linux_amd64
 	docker-compose up --no-start
 	docker-compose start
 
-docker-base: docker/base/Dockerfile
-	docker build -t $(BASE_IMAGE):$(BASE_TAG) docker/base
-
 docker-stolon-development: docker/stolon-development/Dockerfile
-	docker build -t $(STOLON_DEVELOPMENT_IMAGE):$(STOLON_DEVELOPMENT_TAG) docker/stolon-development
-
-publish-base: docker-base
-	docker push $(BASE_IMAGE):$(BASE_TAG)
+	docker build -f docker/stolon-development/Dockerfile -t $(STOLON_DEVELOPMENT_IMAGE):$(STOLON_DEVELOPMENT_TAG) .
 
 publish-stolon-development: docker-stolon-development
 	docker push $(STOLON_DEVELOPMENT_IMAGE):$(STOLON_DEVELOPMENT_TAG)
