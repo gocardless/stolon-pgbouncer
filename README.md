@@ -80,7 +80,7 @@ $ make docker-compose
 ...
 
 # List all docker-compose services
-$ docker-compose ps
+$ docker compose ps
     Name                Command                         Ports
 ------------------------------------------------------------------------------------
 etcd-store_1   etcd --data-dir=/data --li ...   0.0.0.0:2379->2379, 2380

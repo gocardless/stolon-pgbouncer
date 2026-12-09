@@ -16,5 +16,5 @@ stolon-pgbouncer dependencies (such as PgBouncer) to be installed in this image.
 ## stolon-development
 
 Our docker-compose setup relies on this image to boot the different machine
-roles, such as the supervised pgbouncer and keepers. Running `docker-compose
+roles, such as the supervised pgbouncer and keepers. Running `docker compose
 build` will generate this image.

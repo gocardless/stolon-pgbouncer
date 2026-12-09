@@ -53,8 +53,8 @@ clean:
 	rm -rvf $(PROG) $(PROG:%=%.linux_amd64)
 
 docker-compose: clean bin/stolon-pgbouncer.linux_amd64
-	docker-compose up --no-start
-	docker-compose start
+	docker compose up --no-start
+	docker compose start
 
 docker-stolon-development: docker/stolon-development/Dockerfile
 	docker build -f docker/stolon-development/Dockerfile -t $(STOLON_DEVELOPMENT_IMAGE):$(STOLON_DEVELOPMENT_TAG) .

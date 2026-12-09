@@ -56,7 +56,7 @@ func RunAcceptance(ctx context.Context, logger kitlog.Logger) {
 			)
 
 			JustBeforeEach(func() {
-				err = execCommand(ctx, "docker-compose", "exec", "pgbouncer", binary, "failover", "--pause-expiry", "20s")
+				err = dockerCompose(ctx, "exec", "-T", "pgbouncer", binary, "failover", "--pause-expiry", "20s")
 			})
 
 			// Confirm PgBouncers have settled before marking test as success
@@ -94,7 +94,7 @@ func RunAcceptance(ctx context.Context, logger kitlog.Logger) {
 				BeforeEach(func() {
 					asyncKeeper = mustClusterdata(ctx, client).AsynchronousStandbys()[0].Spec.KeeperUID
 					Expect(
-						execCommand(ctx, "docker-compose", "exec", asyncKeeper, "pkill", "-STOP", "stolon-keeper"),
+						dockerCompose(ctx, "exec", "-T", asyncKeeper, "pkill", "-STOP", "stolon-keeper"),
 					).To(Succeed(), "stopping %s stolon-keeper service", asyncKeeper)
 
 					Eventually(func() error { return mustClusterdata(ctx, client).CheckHealthy(1) }).Should(
@@ -104,7 +104,7 @@ func RunAcceptance(ctx context.Context, logger kitlog.Logger) {
 
 				AfterEach(func() {
 					Expect(
-						execCommand(ctx, "docker-compose", "exec", asyncKeeper, "pkill", "-CONT", "stolon-keeper"),
+						dockerCompose(ctx, "exec", "-T", asyncKeeper, "pkill", "-CONT", "stolon-keeper"),
 					).To(Succeed(), "starting %s stolon-keeper service", asyncKeeper)
 				})
 
@@ -124,7 +124,7 @@ func RunAcceptance(ctx context.Context, logger kitlog.Logger) {
 			)
 
 			JustBeforeEach(func() {
-				err = execCommand(ctx, "docker-compose", "exec", "pgbouncer", binary, "failover", "--health-check-only", "--token", token)
+				err = dockerCompose(ctx, "exec", "-T", "pgbouncer", binary, "failover", "--health-check-only", "--token", token)
 			})
 
 			BeforeEach(func() { token = "failover-token" })
@@ -148,13 +148,13 @@ func RunAcceptance(ctx context.Context, logger kitlog.Logger) {
 
 				BeforeEach(func() {
 					Expect(
-						execCommand(ctx, "docker-compose", "pause", targetKeeper),
+						dockerCompose(ctx, "pause", targetKeeper),
 					).To(Succeed(), "pausing %s to succeed", targetKeeper)
 				})
 
 				AfterEach(func() {
 					Expect(
-						execCommand(ctx, "docker-compose", "unpause", targetKeeper),
+						dockerCompose(ctx, "unpause", targetKeeper),
 					).To(Succeed(), "unpausing %s to succeed", targetKeeper)
 				})
 
@@ -201,7 +201,7 @@ func RunAcceptance(ctx context.Context, logger kitlog.Logger) {
 				// violently kill it, so it's sufficient to check that the reboot enables us to
 				// query the database, as a lack of resume would make our select now() timeout.
 				It("Resumes PgBouncer", func() {
-					err := execCommand(ctx, "docker-compose", "exec", keeper, "pkill", "-9", "--full", "pauser")
+					err := dockerCompose(ctx, "exec", "-T", keeper, "pkill", "-9", "--full", "pauser")
 					Expect(err).NotTo(HaveOccurred(), "killing %s pauser service", keeper)
 
 					queryCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
@@ -247,6 +247,11 @@ func expectPgBouncersPointToMaster(ctx context.Context, logger kitlog.Logger, cl
 			Succeed(), "PgBouncer on %s connect to master Postgres", host,
 		)
 	}
+}
+
+// dockerCompose runs `docker compose` (the Compose plugin) with the given arguments
+func dockerCompose(ctx context.Context, args ...string) error {
+	return execCommand(ctx, "docker", append([]string{"compose"}, args...)...)
 }
 
 // execCommand spawns a new process inheriting our current IO FDs
