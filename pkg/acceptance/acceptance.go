@@ -217,12 +217,35 @@ func RunAcceptance(ctx context.Context, logger kitlog.Logger) {
 	})
 }
 
+// expectPgBouncersPointToMaster waits for every PgBouncer to be proxying to the master
+// that stolon reports. PgBouncers lag behind stolon after startup or a failover, so we
+// re-read the master on each attempt instead of asserting on a single snapshot.
 func expectPgBouncersPointToMaster(ctx context.Context, logger kitlog.Logger, client *clientv3.Client) {
 	logger.Log("msg", "expect all PgBouncers point at master")
-	masterAddress := mustClusterdata(ctx, client).Master().Status.ListenAddress
 	for host, port := range pgBouncerPorts {
-		addr := inetServerAddr(pgConnect(logger, port))
-		Expect(addr).To(Equal(masterAddress), "PgBouncer on %s connect to master Postgres", host)
+		host, port := host, port
+
+		Eventually(
+			func() error {
+				masterAddress := mustClusterdata(ctx, client).Master().Status.ListenAddress
+
+				conn := pgConnect(logger, port)
+				defer conn.Close()
+
+				addr, err := inetServerAddr(conn)
+				if err != nil {
+					return err
+				}
+
+				if addr != masterAddress {
+					return fmt.Errorf("connected to %s but master is %s", addr, masterAddress)
+				}
+
+				return nil
+			},
+		).Should(
+			Succeed(), "PgBouncer on %s connect to master Postgres", host,
+		)
 	}
 }
 
@@ -240,19 +263,25 @@ func execCommand(ctx context.Context, command string, args ...string) error {
 // inetServerAddr queries the given database connection for inet_server_addr, which can be
 // used to identify which server we're executing queries on. If we're connect to a
 // PgBouncer, the result will be the server we're proxied to.
-func inetServerAddr(conn *pgx.Conn) string {
+func inetServerAddr(conn *pgx.Conn) (string, error) {
 	rows, err := conn.Query(`SELECT inet_server_addr();`)
-	Expect(err).NotTo(HaveOccurred())
+	if err != nil {
+		return "", err
+	}
 
 	defer rows.Close()
 
-	var addr sql.NullString
+	if !rows.Next() {
+		return "", fmt.Errorf("no rows returned for inet_server_addr: %v", rows.Err())
+	}
 
-	Expect(rows.Next()).To(BeTrue())
-	Expect(rows.Scan(&addr)).To(Succeed())
+	var addr sql.NullString
+	if err := rows.Scan(&addr); err != nil {
+		return "", err
+	}
 
 	// Remove any network suffix from the IP (e.g., 172.17.0.3/32)
-	return strings.SplitN(addr.String, "/", 2)[0]
+	return strings.SplitN(addr.String, "/", 2)[0], nil
 }
 
 // pgConnect repeatedly attempts to connect to Postgres on the given port, timing out
