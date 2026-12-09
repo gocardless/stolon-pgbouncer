@@ -253,21 +253,22 @@ three categories:
   booted the docker-compose playground
 
 To run the unit and integration tests locally you need Postgres, PgBouncer and
-etcd. On macOS:
+etcd on your `PATH`. On macOS:
 
 ```
 $ brew install postgresql@14 pgbouncer etcd
-
-# Start a throwaway Postgres that trusts local connections as `postgres`
-$ initdb -D /tmp/stolon-pgbouncer-pg -U postgres --auth=trust
-$ pg_ctl -D /tmp/stolon-pgbouncer-pg -o "-p 5432" -l /tmp/stolon-pgbouncer-pg.log -w start
-
-$ PGHOST=127.0.0.1 make test
+$ make local-test
 ```
 
-The tests read `PGHOST`, `PGUSER` (default `postgres`), `PGPORT` (default 5432),
-`PGDATABASE` and `PGPASSWORD`. `pgbouncer` and `etcd` must be on your `PATH`, and
-PgBouncer refuses to run as root.
+`make local-test` starts a throwaway Postgres in a temporary directory (on port
+5433, override with `LOCAL_PGPORT`), runs `make test` against it, and always
+stops and removes the Postgres afterwards, even if the tests fail or you
+interrupt them.
+
+To run against a Postgres you manage yourself, use `make test` directly. The
+tests read `PGHOST` (default `127.0.0.1`), `PGPORT` (default 5432), `PGUSER`
+(default `postgres`), `PGDATABASE` and `PGPASSWORD`. PgBouncer refuses to run as
+root.
 
 Tests run in CI as a final check before merge, using GitHub Actions: see
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) for a complete reference
