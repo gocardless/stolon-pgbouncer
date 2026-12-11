@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/coreos/etcd/clientv3"
 	kitlog "github.com/go-kit/kit/log"
 	"github.com/gocardless/stolon-pgbouncer/pkg/pgbouncer"
 	"github.com/gocardless/stolon-pgbouncer/pkg/stolon"
 	"github.com/jackc/pgx"
+	clientv3 "go.etcd.io/etcd/client/v3"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
@@ -56,7 +56,7 @@ func RunAcceptance(ctx context.Context, logger kitlog.Logger) {
 			)
 
 			JustBeforeEach(func() {
-				err = execCommand(ctx, "docker-compose", "exec", "pgbouncer", binary, "failover", "--pause-expiry", "20s")
+				err = dockerCompose(ctx, "exec", "-T", "pgbouncer", binary, "failover", "--pause-expiry", "20s")
 			})
 
 			// Confirm PgBouncers have settled before marking test as success
@@ -94,7 +94,7 @@ func RunAcceptance(ctx context.Context, logger kitlog.Logger) {
 				BeforeEach(func() {
 					asyncKeeper = mustClusterdata(ctx, client).AsynchronousStandbys()[0].Spec.KeeperUID
 					Expect(
-						execCommand(ctx, "docker-compose", "exec", asyncKeeper, "pkill", "-STOP", "stolon-keeper"),
+						dockerCompose(ctx, "exec", "-T", asyncKeeper, "pkill", "-STOP", "stolon-keeper"),
 					).To(Succeed(), "stopping %s stolon-keeper service", asyncKeeper)
 
 					Eventually(func() error { return mustClusterdata(ctx, client).CheckHealthy(1) }).Should(
@@ -104,7 +104,7 @@ func RunAcceptance(ctx context.Context, logger kitlog.Logger) {
 
 				AfterEach(func() {
 					Expect(
-						execCommand(ctx, "docker-compose", "exec", asyncKeeper, "pkill", "-CONT", "stolon-keeper"),
+						dockerCompose(ctx, "exec", "-T", asyncKeeper, "pkill", "-CONT", "stolon-keeper"),
 					).To(Succeed(), "starting %s stolon-keeper service", asyncKeeper)
 				})
 
@@ -124,7 +124,7 @@ func RunAcceptance(ctx context.Context, logger kitlog.Logger) {
 			)
 
 			JustBeforeEach(func() {
-				err = execCommand(ctx, "docker-compose", "exec", "pgbouncer", binary, "failover", "--health-check-only", "--token", token)
+				err = dockerCompose(ctx, "exec", "-T", "pgbouncer", binary, "failover", "--health-check-only", "--token", token)
 			})
 
 			BeforeEach(func() { token = "failover-token" })
@@ -148,13 +148,13 @@ func RunAcceptance(ctx context.Context, logger kitlog.Logger) {
 
 				BeforeEach(func() {
 					Expect(
-						execCommand(ctx, "docker-compose", "pause", targetKeeper),
+						dockerCompose(ctx, "pause", targetKeeper),
 					).To(Succeed(), "pausing %s to succeed", targetKeeper)
 				})
 
 				AfterEach(func() {
 					Expect(
-						execCommand(ctx, "docker-compose", "unpause", targetKeeper),
+						dockerCompose(ctx, "unpause", targetKeeper),
 					).To(Succeed(), "unpausing %s to succeed", targetKeeper)
 				})
 
@@ -201,7 +201,7 @@ func RunAcceptance(ctx context.Context, logger kitlog.Logger) {
 				// violently kill it, so it's sufficient to check that the reboot enables us to
 				// query the database, as a lack of resume would make our select now() timeout.
 				It("Resumes PgBouncer", func() {
-					err := execCommand(ctx, "docker-compose", "exec", keeper, "pkill", "-9", "--full", "pauser")
+					err := dockerCompose(ctx, "exec", "-T", keeper, "pkill", "-9", "--full", "pauser")
 					Expect(err).NotTo(HaveOccurred(), "killing %s pauser service", keeper)
 
 					queryCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
@@ -217,13 +217,41 @@ func RunAcceptance(ctx context.Context, logger kitlog.Logger) {
 	})
 }
 
+// expectPgBouncersPointToMaster waits for every PgBouncer to be proxying to the master
+// that stolon reports. PgBouncers lag behind stolon after startup or a failover, so we
+// re-read the master on each attempt instead of asserting on a single snapshot.
 func expectPgBouncersPointToMaster(ctx context.Context, logger kitlog.Logger, client *clientv3.Client) {
 	logger.Log("msg", "expect all PgBouncers point at master")
-	masterAddress := mustClusterdata(ctx, client).Master().Status.ListenAddress
 	for host, port := range pgBouncerPorts {
-		addr := inetServerAddr(pgConnect(logger, port))
-		Expect(addr).To(Equal(masterAddress), "PgBouncer on %s connect to master Postgres", host)
+		host, port := host, port
+
+		Eventually(
+			func() error {
+				masterAddress := mustClusterdata(ctx, client).Master().Status.ListenAddress
+
+				conn := pgConnect(logger, port)
+				defer conn.Close()
+
+				addr, err := inetServerAddr(conn)
+				if err != nil {
+					return err
+				}
+
+				if addr != masterAddress {
+					return fmt.Errorf("connected to %s but master is %s", addr, masterAddress)
+				}
+
+				return nil
+			},
+		).Should(
+			Succeed(), "PgBouncer on %s connect to master Postgres", host,
+		)
 	}
+}
+
+// dockerCompose runs `docker compose` (the Compose plugin) with the given arguments
+func dockerCompose(ctx context.Context, args ...string) error {
+	return execCommand(ctx, "docker", append([]string{"compose"}, args...)...)
 }
 
 // execCommand spawns a new process inheriting our current IO FDs
@@ -240,19 +268,25 @@ func execCommand(ctx context.Context, command string, args ...string) error {
 // inetServerAddr queries the given database connection for inet_server_addr, which can be
 // used to identify which server we're executing queries on. If we're connect to a
 // PgBouncer, the result will be the server we're proxied to.
-func inetServerAddr(conn *pgx.Conn) string {
+func inetServerAddr(conn *pgx.Conn) (string, error) {
 	rows, err := conn.Query(`SELECT inet_server_addr();`)
-	Expect(err).NotTo(HaveOccurred())
+	if err != nil {
+		return "", err
+	}
 
 	defer rows.Close()
 
-	var addr sql.NullString
+	if !rows.Next() {
+		return "", fmt.Errorf("no rows returned for inet_server_addr: %v", rows.Err())
+	}
 
-	Expect(rows.Next()).To(BeTrue())
-	Expect(rows.Scan(&addr)).To(Succeed())
+	var addr sql.NullString
+	if err := rows.Scan(&addr); err != nil {
+		return "", err
+	}
 
 	// Remove any network suffix from the IP (e.g., 172.17.0.3/32)
-	return strings.SplitN(addr.String, "/", 2)[0]
+	return strings.SplitN(addr.String, "/", 2)[0], nil
 }
 
 // pgConnect repeatedly attempts to connect to Postgres on the given port, timing out

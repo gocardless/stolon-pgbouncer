@@ -1,0 +1,31 @@
+# View goreleaser docs for configuration settings
+# https://goreleaser.com
+
+---
+project_name: stolon-pgbouncer
+version: 2
+
+builds:
+  - binary: stolon-pgbouncer
+    main: cmd/stolon-pgbouncer/main.go
+    goos:
+      - darwin
+      - linux
+    goarch:
+      - amd64
+    ldflags: >
+      -X main.Version={{.Version}}
+      -X main.Commit={{.Commit}}
+      -X main.Date={{.Date}}
+      -a
+      -installsuffix cgo
+    env:
+      - CGO_ENABLED=0
+
+nfpms:
+  - vendor: GoCardless
+    homepage: https://github.com/gocardless/stolon-pgbouncer
+    maintainer: GoCardless Engineering <engineering@gocardless.com>
+    description: Stolon add-on for running PgBouncer
+    formats:
+      - deb

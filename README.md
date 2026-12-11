@@ -1,4 +1,4 @@
-# stolon-pgbouncer [![CircleCI](https://circleci.com/gh/gocardless/stolon-pgbouncer/tree/master.svg?style=svg)](https://circleci.com/gh/gocardless/stolon-pgbouncer/tree/master)
+# stolon-pgbouncer [![CI](https://github.com/gocardless/stolon-pgbouncer/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/gocardless/stolon-pgbouncer/actions/workflows/ci.yml)
 
 stolon-pgbouncer extends a [stolon](https://github.com/sorintlab/stolon)
 PostgreSQL setup with PgBouncer connection pooling and zero-downtime planned
@@ -80,7 +80,7 @@ $ make docker-compose
 ...
 
 # List all docker-compose services
-$ docker-compose ps
+$ docker compose ps
     Name                Command                         Ports
 ------------------------------------------------------------------------------------
 etcd-store_1   etcd --data-dir=/data --li ...   0.0.0.0:2379->2379, 2380
@@ -252,29 +252,44 @@ three categories:
   `cmd/stolon-pgbouncer-acceptance/main.go`. This environment assumes you have
   booted the docker-compose playground
 
-For those developing stolon-pgbouncer, we advise configuring your dev machine to
-be suitable for the integration environment and testing via `ginkgo -r`. All
-tests are run in CI as a final check before merge: refer to the
-[`circle.yml`](circle.yml) file as a complete reference for a test environment.
-
-### Images
-
-We use several docker images to power our CI and development environments. See
-the [README](docker) to understand what each image is for.
-
-Each image can be built and published using a Makefile target, and we generate
-tags as `YYYYMMDDXX` where `XX` is an index into the current day. An example of
-publishing a new base image is:
+To run the unit and integration tests locally you need Postgres, PgBouncer and
+etcd on your `PATH`. On macOS:
 
 ```
-$ make publish-base
+$ brew install postgresql@14 pgbouncer etcd
+$ make local-test
+```
+
+`make local-test` starts a throwaway Postgres in a temporary directory (on port
+5433, override with `LOCAL_PGPORT`), runs `make test` against it, and always
+stops and removes the Postgres afterwards, even if the tests fail or you
+interrupt them.
+
+To run against a Postgres you manage yourself, use `make test` directly. The
+tests read `PGHOST` (default `127.0.0.1`), `PGPORT` (default 5432), `PGUSER`
+(default `postgres`), `PGDATABASE` and `PGPASSWORD`. PgBouncer refuses to run as
+root.
+
+Tests run in CI as a final check before merge, using GitHub Actions: see
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) for a complete reference
+environment.
+
+### Development image
+
+The docker-compose development environment uses the `stolon-development` image.
+It can be built and published with a Makefile target, and we generate tags as
+`YYYYMMDDXX` where `XX` is an index into the current day:
+
+```
+$ make publish-stolon-development
 ```
 
 ### Releasing
 
-We use [goreleaser](https://github.com/goreleaser/goreleaser) to create
-releases and publish docker images. Just update the [`VERSION`](VERSION) file
-with the new version and push to master.
+We use [goreleaser](https://github.com/goreleaser/goreleaser) to publish
+release archives, binaries and a deb package to GitHub Releases. Just update the
+[`VERSION`](VERSION) file with the new version and push to master: CI tags the
+commit and releases it if that tag doesn't already exist.
 
 Our versioning system follows [semver guidelines](https://semver.org/) and care
 should be taken to adhere to these rules.

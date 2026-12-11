@@ -18,10 +18,10 @@ import (
 	"github.com/gocardless/stolon-pgbouncer/pkg/stolon"
 	"github.com/gocardless/stolon-pgbouncer/pkg/streams"
 
-	"github.com/coreos/etcd/clientv3"
-	"github.com/coreos/etcd/clientv3/concurrency"
 	kitlog "github.com/go-kit/kit/log"
 	"github.com/pkg/errors"
+	clientv3 "go.etcd.io/etcd/client/v3"
+	"go.etcd.io/etcd/client/v3/concurrency"
 )
 
 type Failover struct {

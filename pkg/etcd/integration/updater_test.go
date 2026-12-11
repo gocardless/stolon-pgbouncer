@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/coreos/etcd/mvcc/mvccpb"
 	"github.com/gocardless/stolon-pgbouncer/pkg/etcd"
+	"go.etcd.io/etcd/api/v3/mvccpb"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"

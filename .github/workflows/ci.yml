@@ -1,0 +1,153 @@
+name: ci
+
+env:
+  GO_VERSION: '1.27'
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+  push:
+    branches:
+      - master
+
+  workflow_dispatch:
+
+concurrency:
+  # Running pipeline per workflow per PR
+  group: ${{ github.head_ref || github.run_id }}-${{ github.workflow }}
+  # Running a new pipeline will cancel any running pipelines that belong to the above group
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  unit-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:14
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_DB: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: postgres
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+      - name: Install PgBouncer
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y pgbouncer
+          # The package starts a system service we don't want; tests run their own.
+          sudo systemctl disable --now pgbouncer || true
+          pgbouncer --version
+      - name: Install etcd
+        run: |
+          ETCD_VER=v3.7.4
+          curl -fsSL "https://github.com/etcd-io/etcd/releases/download/${ETCD_VER}/etcd-${ETCD_VER}-linux-amd64.tar.gz" -o /tmp/etcd.tar.gz
+          sudo tar xzf /tmp/etcd.tar.gz -C /usr/local/bin --strip-components=1 \
+            "etcd-${ETCD_VER}-linux-amd64/etcd" "etcd-${ETCD_VER}-linux-amd64/etcdctl"
+          etcd --version
+      - run: go vet ./...
+      - name: Run unit and integration tests
+        run: go test -race -count=1 ./...
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+      - run: make linux
+      - uses: actions/upload-artifact@v7
+        with:
+          name: binaries
+          path: |
+            bin/stolon-pgbouncer.linux_amd64
+            bin/stolon-pgbouncer-acceptance.linux_amd64
+
+  acceptance:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: binaries
+          path: bin
+      - run: chmod +x bin/*
+      # Build the dev image here instead of pulling it: it's tagged with the name
+      # docker-compose.yml uses, so compose finds it locally and never pulls. This also
+      # means changes to the image are tested before they are published.
+      - name: Build stolon-development image
+        run: make docker-stolon-development
+      - name: Start docker compose cluster
+        run: docker compose up -d etcd-store sentinel pgbouncer keeper0 keeper1 keeper2
+      - name: Run acceptance tests
+        run: bin/stolon-pgbouncer-acceptance.linux_amd64
+      - name: Dump cluster logs
+        if: failure()
+        run: docker compose logs
+
+  release:
+    needs: [unit-integration, acceptance]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Check VERSION against existing tags
+        id: version
+        run: |
+          tag="v$(cat VERSION)"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if [ "$(git tag -l "$tag")" = "$tag" ]; then
+            echo "$tag already exists, nothing to release"
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Tag release
+        if: steps.version.outputs.exists == 'false'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "${{ steps.version.outputs.tag }}" -m "${{ steps.version.outputs.tag }}"
+          git push origin "${{ steps.version.outputs.tag }}"
+
+      - uses: actions/setup-go@v7
+        if: steps.version.outputs.exists == 'false'
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+
+      - name: Run GoReleaser
+        if: steps.version.outputs.exists == 'false'
+        uses: goreleaser/goreleaser-action@v7
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

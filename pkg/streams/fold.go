@@ -4,9 +4,9 @@ import (
 	"context"
 	"time"
 
-	"github.com/coreos/etcd/mvcc/mvccpb"
 	kitlog "github.com/go-kit/kit/log"
 	"github.com/go-kit/kit/log/level"
+	"go.etcd.io/etcd/api/v3/mvccpb"
 )
 
 type Operation func(context.Context, *mvccpb.KeyValue) error
