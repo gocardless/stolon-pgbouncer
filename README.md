@@ -274,24 +274,22 @@ Tests run in CI as a final check before merge, using GitHub Actions: see
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) for a complete reference
 environment.
 
-### Images
+### Development image
 
-We use several docker images to power our CI and development environments. See
-the [README](docker) to understand what each image is for.
-
-Each image can be built and published using a Makefile target, and we generate
-tags as `YYYYMMDDXX` where `XX` is an index into the current day. An example of
-publishing a new base image is:
+The docker-compose development environment uses the `stolon-development` image.
+It can be built and published with a Makefile target, and we generate tags as
+`YYYYMMDDXX` where `XX` is an index into the current day:
 
 ```
-$ make publish-base
+$ make publish-stolon-development
 ```
 
 ### Releasing
 
-We use [goreleaser](https://github.com/goreleaser/goreleaser) to create
-releases and publish docker images. Just update the [`VERSION`](VERSION) file
-with the new version and push to master.
+We use [goreleaser](https://github.com/goreleaser/goreleaser) to publish
+release archives, binaries and a deb package to GitHub Releases. Just update the
+[`VERSION`](VERSION) file with the new version and push to master: CI tags the
+commit and releases it if that tag doesn't already exist.
 
 Our versioning system follows [semver guidelines](https://semver.org/) and care
 should be taken to adhere to these rules.

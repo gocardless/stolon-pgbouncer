@@ -22,41 +22,10 @@ builds:
     env:
       - CGO_ENABLED=0
 
-# The release image is published to GitHub Container Registry. The base image
-# only exists for linux/amd64, so that is the only platform we publish.
-dockers_v2:
-  - id: stolon-pgbouncer
-    dockerfile: .goreleaser/Dockerfile
-    # Shared with our other Dockerfiles, and copied into the image build
-    extra_files:
-      - docker/install-postgres-deps.sh
-    images:
-      - ghcr.io/gocardless/stolon-pgbouncer
-    tags:
-      - "{{ .Tag }}"
-      - "{{ .Commit }}"
-      - latest
-    platforms:
-      - linux/amd64
-
-# Publishing to the tap needs a token with write access to gocardless/homebrew-taps:
-# the workflow's GITHUB_TOKEN is scoped to this repository only.
-brews:
-  - repository:
-      owner: gocardless
-      name: homebrew-taps
-      token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
-    commit_author:
-      name: GoCardless Engineering (goreleaser)
-      email: engineering@gocardless.com
-    directory: Formula
-    homepage: https://github.com/gocardless/stolon-pgbouncer
-    description: &description Stolon add-on for running PgBouncer
-
 nfpms:
   - vendor: GoCardless
     homepage: https://github.com/gocardless/stolon-pgbouncer
     maintainer: GoCardless Engineering <engineering@gocardless.com>
-    description: *description
+    description: Stolon add-on for running PgBouncer
     formats:
       - deb

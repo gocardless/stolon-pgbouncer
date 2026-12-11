@@ -1,17 +1,11 @@
 # stolon-pgbouncer/docker
 
-This directory contains docker images that are used in the stolon-pgbouncer
-project. All these images are tagged as YYYYMMDDXX where XX is an index of build
+This directory contains the docker image used by the stolon-pgbouncer
+development environment. It is tagged as YYYYMMDDXX where XX is an index of build
 for that day.
 
 You can find Makefile targets to build and push these images in the root of the
 project.
-
-## base
-
-This provides a common set of installed utilities that are shared between every
-image, including our release images. You can expect any critical
-stolon-pgbouncer dependencies (such as PgBouncer) to be installed in this image.
 
 ## stolon-development
 

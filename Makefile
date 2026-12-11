@@ -3,15 +3,13 @@ PROJECT=github.com/gocardless/stolon-pgbouncer
 VERSION=$(shell git rev-parse --short HEAD)-dev
 BUILD_COMMAND=go build -ldflags "-X main.Version=$(VERSION)"
 
-BASE_TAG=2026120701
 STOLON_DEVELOPMENT_TAG=2026120701
 
 # Port for the throwaway Postgres started by local-test. This avoids clashing with any
 # Postgres you already have running on 5432.
 LOCAL_PGPORT ?= 5433
 
-# Images are published to GitHub Container Registry
-BASE_IMAGE=ghcr.io/gocardless/stolon-pgbouncer-base
+# The development image is published to GitHub Container Registry
 STOLON_DEVELOPMENT_IMAGE=ghcr.io/gocardless/stolon-development
 
 .PHONY: all darwin linux test local-test clean test-acceptance docker-compose
