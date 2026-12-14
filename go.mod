@@ -2,6 +2,8 @@ module github.com/gocardless/stolon-pgbouncer
 
 go 1.27
 
+toolchain go1.27.5
+
 require (
 	github.com/alecthomas/kingpin v2.2.6+incompatible
 	github.com/buger/jsonparser v1.6.1
